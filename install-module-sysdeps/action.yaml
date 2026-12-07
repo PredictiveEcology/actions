@@ -19,9 +19,12 @@ runs:
     ## (kableExtra -> svglite) compile from source whenever P3M has no binary yet for the
     ## runner's Ubuntu (2026-11-20: textshaping 1.1.0 on ubuntu-26.04 failed with
     ## "Failed to build textshaping 1.1.0").
+    ## libuv1-dev: fs 2.x links the system libuv. P3M has no binaries for R-devel, so
+    ## there fs builds from source, and without uv.h it fails, taking reproducible and
+    ## SpaDES.core with it (2026-12-07, a testthat-module devel leg; actions#111).
     - uses: PredictiveEcology/actions/install-apt-packages@main
       with:
         packages: >-
           libcurl4-openssl-dev libfontconfig1-dev libfreetype6-dev libfribidi-dev
-          libgit2-dev libglpk-dev libharfbuzz-dev libmagick++-dev libxml2-dev
-          python3-gdal ${{ inputs.extra-apt }}
+          libgit2-dev libglpk-dev libharfbuzz-dev libmagick++-dev libuv1-dev
+          libxml2-dev python3-gdal ${{ inputs.extra-apt }}
