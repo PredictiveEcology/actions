@@ -1,5 +1,15 @@
 # PredictiveEcology/actions (development)
 
+- **`testthat-module.yaml` can install extra packages and test on more platforms.**
+  `extra-packages` installs R packages the module's metadata does not list, e.g. one that
+  another module in an integration test needs; separate them with spaces or newlines.
+  `extra-config` adds matrix legs in the same format as R-CMD-check's, e.g.
+  `'[{"config":{"os":"windows-latest","r":"release"}}]'`; the default is still one
+  ubuntu-latest/release job. It replaces `r-version`, which no caller passed. The job is now
+  named `ubuntu-latest (release)` rather than `Test module`. With `module-dir`, the
+  neighbouring modules are linked by a directory junction on Windows when a symlink is not
+  allowed, and a link that fails stops the run instead of leaving the module missing.
+
 - **`render-module-rmd.yaml` commits a module's event-flow figures with the `.md`.**
   SpaDES.core's module template (3.2.1.9068 and later) draws the module's events, and the
   objects each event reads and writes, at knit time, as `figures/<module>_eventFlow.png` and

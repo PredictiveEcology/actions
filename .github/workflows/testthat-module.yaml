@@ -85,7 +85,7 @@ on:
         default: ""
       extra-packages:
         description: >-
-          Additional R packages, space-separated.
+          Additional R packages, separated by spaces or newlines.
         required: false
         type: string
         default: ""
@@ -232,7 +232,7 @@ jobs:
           m <- Sys.getenv("MODULE")
           md <- Sys.getenv("MODULE_DIR"); mp <- if (nzchar(md)) dirname(md) else ".."
           pkgs <- SpaDES.core::packages(modules = m, paths = mp)
-          pkgs <- c(pkgs[[1]], strsplit(Sys.getenv("EXTRA_PACKAGES"), " ")[[1]])
+          pkgs <- c(pkgs[[1]], strsplit(trimws(Sys.getenv("EXTRA_PACKAGES")), "[[:space:]]+")[[1]])
           Require::Require(pkgs)
 
       ## After the dependency install on purpose, so a `Depends-on:` PR overrides it.
@@ -323,10 +323,15 @@ jobs:
                                                destinationPath = tempfile("testthat-module"))
           ## With `module-dir`, link the other modules of that folder beside the converted
           ## one, as they sit in the repository, so a test can run this module with its
-          ## neighbours (scfmSpread's tests run scfmEscape too).
+          ## neighbours (scfmSpread's tests run scfmEscape too). A symlink needs extra
+          ## privileges on Windows; a directory junction does not.
           if (nzchar(md)) {
-            for (s in setdiff(list.dirs(mp, recursive = FALSE), md))
-              file.symlink(normalizePath(s), file.path(dirname(pkg), basename(s)))
+            for (s in setdiff(list.dirs(mp, recursive = FALSE), md)) {
+              from <- normalizePath(s); to <- file.path(dirname(pkg), basename(s))
+              ok <- suppressWarnings(file.symlink(from, to))
+              if (!ok && .Platform$OS.type == "windows") ok <- Sys.junction(from, to)
+              if (!ok) stop("Could not link ", basename(s), " beside the converted module")
+            }
           }
           res <- testthat::test_local(pkg, reporter = "summary", stop_on_failure = FALSE)
           df <- as.data.frame(res)
