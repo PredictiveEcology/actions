@@ -9,6 +9,22 @@
 ## Assumes the module name equals the repository name. That is already baked
 ## into the generated file this replaces (see the `paths = ".."` note below) and
 ## holds for every module surveyed.
+##
+## Event-flow figures. SpaDES.core's module template (3.2.1.9068 and later) draws
+## the module's events and the objects each reads and writes at knit time, as
+## figures/<module>_eventFlow.png and one figures/<module>_io_<event>.png per event,
+## and the .md shows them. They are committed with the .md without being listed in
+## `extra-files`: newModule() writes the caller, so no caller could list them, and
+## their names change with the module's events. The branch keeps exactly the ones
+## the render wrote, so the figure of an event the module no longer has is removed.
+##
+## Docs bot (optional secret DOCS_BOT_KEY). By default the commit job pushes with
+## GITHUB_TOKEN, as github-actions[bot]. A repository ruleset cannot list the GitHub
+## Actions app as a bypass actor, so on a branch whose ruleset requires a pull request
+## that push is rejected. Given the private key of PredictiveEcology's docs-bot GitHub
+## App, the job pushes as that app instead, and the ruleset can let the app bypass it.
+## A push by the app also starts workflows, which a GITHUB_TOKEN push never does, so an
+## open pull request whose head this commit moves gets its required checks.
 
 name: render-module-rmd
 
@@ -66,6 +82,23 @@ on:
         required: false
         type: string
         default: ""
+      extra-files:
+        description: >-
+          Other files the render writes that the repository tracks, committed
+          with the .md: space-separated paths relative to the module folder,
+          e.g. `figures/moduleVersionBadge.png`, the version badge a module's
+          README shows. Default empty: only the .md is committed.
+        required: false
+        type: string
+        default: ""
+    secrets:
+      DOCS_BOT_KEY:
+        description: >-
+          Private key (.pem contents) of PredictiveEcology's docs-bot GitHub App.
+          Optional -- without it the commit is pushed with GITHUB_TOKEN, as before.
+          Only the commit job reads it, never the render job that runs the module's
+          code. See "Docs bot" above.
+        required: false
 
 ## Inside a called workflow `github.workflow` resolves to the CALLER's workflow
 ## name, so without the `-reusable` suffix this key collides with the identical
@@ -112,7 +145,12 @@ jobs:
   render:
     needs: depends-on-gate
     ## A skipped gate (the default) lets the job run exactly as before.
-    if: ${{ !cancelled() && needs.depends-on-gate.result != 'failure' && (needs.depends-on-gate.result == 'skipped' || needs.depends-on-gate.outputs.ready == 'true') }}
+    ## Not on the docs bot's own push: it commits only the rendered files, never the
+    ## .Rmd, and the .md records the commit it was rendered from, so a render of the
+    ## bot's commit always differs from it. A caller whose push trigger has no `paths:`
+    ## filter would otherwise render and commit again on every bot commit, forever.
+    ## (A GITHUB_TOKEN push starts no workflow, so this never arose before.)
+    if: ${{ !cancelled() && needs.depends-on-gate.result != 'failure' && (needs.depends-on-gate.result == 'skipped' || needs.depends-on-gate.outputs.ready == 'true') && !(github.event_name == 'push' && github.actor == 'predictiveecology-docs-bot[bot]') }}
     name: Render module Rmd
     runs-on: ubuntu-latest
     ## Without a cap a hung dependency install runs to GitHub's 6 h default and holds this
@@ -141,40 +179,12 @@ jobs:
       - if: ${{ inputs.system-deps }}
         uses: PredictiveEcology/actions/install-spatial-deps@main
 
-      ## The generated file ran a bare `sudo apt-get install` with no
-      ## `apt-get update`, no retries and no timeout. A composite-action step
-      ## cannot use `timeout-minutes`, so a stalled mirror burns the full 6h job
-      ## ceiling -- that is what happened to two LandWebUtils jobs on 2026-08-19.
-      ## Same retry wrapper install-spatial-deps uses.
-      - name: Install other system dependencies
-        shell: bash
-        env:
-          DEBIAN_FRONTEND: noninteractive
-          EXTRA_APT: ${{ inputs.extra-apt }}
-        run: |
-          set -euo pipefail
-          retry() {
-            local n
-            for n in 1 2 3; do
-              ## A timeout while dpkg is unpacking leaves it "interrupted", and every later
-              ## apt-get then fails at once until this runs; it does nothing otherwise.
-              sudo dpkg --configure -a || true
-              if timeout --kill-after=60s "$1" bash -c "$2"; then return 0; fi
-              echo "::warning::'$2' failed or timed out (attempt $n/3); retrying..."
-              sleep $((n * 15))
-            done
-            echo "::error::'$2' still failing after 3 attempts"
-            return 1
-          }
-          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
-            | sudo tee /etc/apt/apt.conf.d/99-ci-timeouts > /dev/null
-          retry 5m  "sudo -E apt-get update -y"
-          install_cmd="sudo -E NEEDRESTART_MODE=a apt-get install -y --no-install-recommends \
-                       libcurl4-openssl-dev libgit2-dev libglpk-dev libmagick++-dev \
-                       libxml2-dev python3-gdal ${EXTRA_APT}"
-          ## Download first: killing a download is harmless and the next attempt keeps it.
-          retry 10m "$install_cmd --download-only"
-          retry 10m "$install_cmd"
+      ## fonts-noto-core: SpaDES.core draws the event-flow figures in Noto Sans and measures
+      ## the text in it, so the figures come out the same on every runner (it falls back to
+      ## a generic sans font, whose metrics differ, when Noto Sans is missing).
+      - uses: PredictiveEcology/actions/install-module-sysdeps@main
+        with:
+          extra-apt: fonts-noto-core ${{ inputs.extra-apt }}
 
       - uses: r-lib/actions/setup-r@v2
         with:
@@ -227,6 +237,19 @@ jobs:
       ## After the dependency install on purpose, so a `Depends-on:` PR overrides it.
       - uses: PredictiveEcology/actions/install-depends-on@main
 
+      ## The checkout holds the event-flow figures the last render committed. Removed, so
+      ## the files collected below are only those this render writes: a render that writes
+      ## none (the module cannot be read, has no events, its chunks are skipped or removed)
+      ## then collects none, and the commit job removes them from the branch.
+      - name: Remove the previous event-flow figures
+        shell: bash
+        env:
+          MODULE: ${{ inputs.module }}
+          MODULE_DIR: ${{ inputs.module-dir }}
+        run: |
+          d="${MODULE_DIR:-.}"
+          rm -f -- "${d}/figures/${MODULE}_eventFlow.png" "${d}/figures/${MODULE}_io_"*.png
+
       - name: Render module Rmd
         shell: Rscript {0}
         env:
@@ -238,14 +261,46 @@ jobs:
           rmarkdown::render(file.path(if (nzchar(md)) md else ".", paste0(m, ".Rmd")),
                             encoding = "UTF-8")
 
-      ## Only the .md. A module .Rmd that sets `keep_md: yes` leaves `<module>.md`
-      ## (GitHub-flavoured markdown) beside the .html, and that .md is what the repo
-      ## shows: its README.md symlinks to it. The .html is not committed. A module whose
-      ## .Rmd does not keep the .md fails here, as it has nothing to commit.
-      - uses: actions/upload-artifact@v6
+      ## The .md, and the `extra-files`, into one folder for the commit job, at their
+      ## paths relative to the module folder. A module .Rmd that sets `keep_md: yes`
+      ## leaves `<module>.md` (GitHub-flavoured markdown) beside the .html, and that .md
+      ## is what the repo shows: its README.md symlinks to it. The .html is not
+      ## committed. A module whose .Rmd does not keep the .md fails here, as it has
+      ## nothing to commit; so does a listed extra file the render did not write.
+      - name: Collect rendered files
+        shell: bash
+        env:
+          MODULE: ${{ inputs.module }}
+          MODULE_DIR: ${{ inputs.module-dir }}
+          EXTRA_FILES: ${{ inputs.extra-files }}
+        run: |
+          set -euo pipefail
+          d="${MODULE_DIR:-.}"
+          out="${RUNNER_TEMP}/rendered"
+          mkdir -p "$out"
+          cp "${d}/${MODULE}.md" "$out/"
+          read -r -a extra <<< "${EXTRA_FILES}"
+          for f in "${extra[@]}"; do
+            ## The commit job copies each file back to this path in the module folder.
+            case "/${f}/" in
+              //* | */../*)
+                echo "::error::extra-files: '${f}' is not a path inside the module folder"
+                exit 1 ;;
+            esac
+            mkdir -p "${out}/$(dirname "$f")"
+            cp "${d}/${f}" "${out}/${f}"
+          done
+          ## The event-flow figures, without being listed: see "Event-flow figures" above.
+          for f in "${d}/figures/${MODULE}_eventFlow.png" "${d}/figures/${MODULE}_io_"*.png; do
+            [ -e "$f" ] || continue
+            mkdir -p "${out}/figures"
+            cp "$f" "${out}/figures/"
+          done
+
+      - uses: actions/upload-artifact@v7
         with:
           name: module-md-${{ inputs.module }}
-          path: ${{ inputs.module-dir || '.' }}/${{ inputs.module }}.md
+          path: ${{ runner.temp }}/rendered
           if-no-files-found: error
           retention-days: 1
 
@@ -261,6 +316,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    ## A step's `if:` cannot read `secrets`; this flag carries only whether one was passed.
+    env:
+      HAS_DOCS_BOT_KEY: ${{ secrets.DOCS_BOT_KEY != '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -274,18 +332,42 @@ jobs:
           name: module-md-${{ inputs.module }}
           path: ${{ runner.temp }}/render
 
+      ## Opt-in: see "Docs bot" above. A one-hour installation token for this repository
+      ## alone, limited to contents: write, and revoked when the job ends.
+      ## Pinned to a commit, unlike this repository's other third-party actions, because
+      ## this one is handed the app's private key: a moved tag cannot reach it. Dependabot
+      ## updates the SHA and the version comment together.
+      - id: docs-bot
+        if: ${{ env.HAS_DOCS_BOT_KEY == 'true' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          ## The app's Client ID, which is not a secret.
+          client-id: Iv23lia2DjwXE9dAmcY0
+          private-key: ${{ secrets.DOCS_BOT_KEY }}
+          permission-contents: write
+
       - name: Commit results
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.docs-bot.outputs.token || secrets.GITHUB_TOKEN }}
+          BOT_SLUG: ${{ steps.docs-bot.outputs.app-slug }}
           MODULE: ${{ inputs.module }}
           MODULE_DIR: ${{ inputs.module-dir }}
+          EXTRA_FILES: ${{ inputs.extra-files }}
         run: |
           set -euo pipefail
-          git config --local user.name "github-actions[bot]"
-          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "${BOT_SLUG}" ]; then
+            ## The app's bot account, so GitHub shows the commit as the app's.
+            bot_id=$(gh api "/users/${BOT_SLUG}[bot]" --jq .id)
+            git config --local user.name "${BOT_SLUG}[bot]"
+            git config --local user.email "${bot_id}+${BOT_SLUG}[bot]@users.noreply.github.com"
+          else
+            git config --local user.name "github-actions[bot]"
+            git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          fi
           d="${MODULE_DIR:-.}"
           src="${RUNNER_TEMP}/render"
+          read -r -a extra <<< "${EXTRA_FILES}"
           ## Commit onto the branch tip, replacing the rendered files whole, so nothing is
           ## merged. The checkout is the commit that triggered this run, and the branch
           ## may have moved since: the previous run's render of this module, or the other
@@ -298,8 +380,28 @@ jobs:
           for i in 1 2 3; do
             if git fetch --depth=1 "$remote" "${GITHUB_REF_NAME}"; then
               git reset --hard FETCH_HEAD
+              ## The event-flow figures: the branch keeps exactly the ones this render wrote,
+              ## so the figure of an event the module no longer has goes, and so do all of
+              ## them when the render wrote none (its .md then shows none). Removed before
+              ## anything is copied, so a figure also listed in `extra-files` is not refused
+              ## as staged. `add -f` below: the README shows them even where .gitignore
+              ## covers figures/. `:(glob)`: in a plain pathspec `*` also crosses `/`, which
+              ## would remove files in a folder below figures/ that the render never wrote.
+              git rm -q --ignore-unmatch -- "${d}/figures/${MODULE}_eventFlow.png" \
+                ":(glob)${d}/figures/${MODULE}_io_*.png"
               cp "${src}/${MODULE}.md" "${d}/${MODULE}.md"
               git add "${d}/${MODULE}.md"
+              for f in "${extra[@]}"; do
+                mkdir -p "$(dirname "${d}/${f}")"
+                cp "${src}/${f}" "${d}/${f}"
+                git add "${d}/${f}"
+              done
+              for f in "${src}/figures/${MODULE}_eventFlow.png" "${src}/figures/${MODULE}_io_"*.png; do
+                [ -e "$f" ] || continue
+                mkdir -p "${d}/figures"
+                cp "$f" "${d}/figures/"
+                git add -f "${d}/figures/$(basename "$f")"
+              done
               ## `git commit` exits non-zero when nothing is staged, which is the
               ## normal no-change case -- exit cleanly rather than pushing.
               git commit -m "Re-build ${MODULE}.Rmd" || exit 0

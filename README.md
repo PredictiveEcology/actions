@@ -130,7 +130,7 @@ file's header comment for its inputs.
 | `pkgdown.yaml` | build the site and deploy to `gh-pages` |
 | `revdeps.yaml` | reverse dependency checks (wraps `revdeps-check`) |
 | `citation.yaml` | regenerate `CITATION.cff` from `DESCRIPTION` |
-| `render-module-rmd.yaml` | render a SpaDES module's `.Rmd` and commit the rendered `.md` |
+| `render-module-rmd.yaml` | render a SpaDES module's `.Rmd` and commit the rendered `.md` and its event-flow figures |
 | `testthat-module.yaml` | run a SpaDES module's `testthat` suite |
 | `pkgdown-module.yaml` | build a SpaDES module's pkgdown site and deploy it to `gh-pages` |
 | `depends-on-rerun.yaml` | opt-in, scheduled: re-run PR runs the `Depends-on` gate skipped, once the upstream is ready |
@@ -181,6 +181,7 @@ it; the legend is under the second table.
 | `depends-on-reduced-matrix` | ✅ `false` | – | – | – | – | – | – | – | – | – |
 | `depends-on-virtual-bump` | ✅ `false` | ✅ `false` | ✅ `false` | – | – | – | ✅ `false` | ✅ `false` | ✅ `false` | – |
 | `deps-timeout-minutes` | ✅ `60` | – | – | – | – | – | – | – | – | – |
+| `extra-files` | – | – | – | – | – | – | ✅ `""` | – | – | – |
 | `module-dir` | – | – | – | – | – | – | ✅ `""` | ✅ `""` | – | – |
 | `timeout-minutes` | ✅ `120` | – | – | – | – | – | – | – | – | – |
 
@@ -198,7 +199,7 @@ What each workflow does regardless of inputs.
 | Uses `setup-r-deps` | ✅ yes | ⚠️ no | ⚠️ no | ⚠️ no | ⚠️ no | ✅ yes | – | – | – | ⚠️ no |
 | Cancels superseded PR runs | ✅ yes | ✅ yes | ⚠️ no | ✅ yes | ✅ yes | ⚠️ no | ✅ yes | ✅ yes | ✅ yes | ✅ yes |
 | Dependency source | ✅ input, r-universe by default | ⚠️ r-universe, fixed | ⚠️ r-universe, fixed | ⚠️ r-universe, fixed | ✅ input, CRAN by default | ⚠️ CRAN only, fixed | – Require | – Require | – Require | ⚠️ CRAN only, fixed |
-| Accepts secrets | `GOOGLEDRIVE_AUTH` | `GOOGLEDRIVE_AUTH`, `CODECOV_TOKEN` | &ndash; | `GOOGLEDRIVE_AUTH` | &ndash; | &ndash; | &ndash; | `GOOGLEDRIVE_AUTH` | &ndash; | &ndash; |
+| Accepts secrets | `GOOGLEDRIVE_AUTH` | `GOOGLEDRIVE_AUTH`, `CODECOV_TOKEN` | &ndash; | `GOOGLEDRIVE_AUTH` | &ndash; | &ndash; | `DOCS_BOT_KEY` | `GOOGLEDRIVE_AUTH` | &ndash; | &ndash; |
 | R versions tested | release | release | release | release | caller's `config` | release | caller's `r-version` | caller's `extra-config` | caller's `r-version` | release |
 
 ✅ the caller can set it &nbsp;&middot;&nbsp; ⚠️ not available here, though other workflows of the same kind offer it &nbsp;&middot;&nbsp; – not applicable
@@ -217,6 +218,7 @@ no reusable workflow fits. For details and example usage see each action's
 
 1. [install-depends-on](https://github.com/PredictiveEcology/actions/tree/main/install-depends-on) - install the open PRs named by `Depends-on:` lines in the PR description;
 1. [install-apt-packages](https://github.com/PredictiveEcology/actions/tree/main/install-apt-packages) - apt packages on Ubuntu, capped, retried, with the downloaded `.deb` files cached;
+1. [install-module-sysdeps](https://github.com/PredictiveEcology/actions/tree/main/install-module-sysdeps) - the system libraries the module workflows need (incl. fonts for `textshaping`), defined once;
 1. [install-Require](https://github.com/PredictiveEcology/actions/tree/main/install-Require) - installs `Require` (and `remotes`);
 1. [install-Rmd-pkgs](https://github.com/PredictiveEcology/actions/tree/main/install-Rmd-pkgs) - installs packages commonly needed to render SpaDES module manuals;
 1. [install-SpaDES](https://github.com/PredictiveEcology/actions/tree/main/install-SpaDES) - installs `SpaDES` packages;

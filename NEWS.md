@@ -1,5 +1,31 @@
 # PredictiveEcology/actions (development)
 
+- **`render-module-rmd.yaml` commits a module's event-flow figures with the `.md`.**
+  SpaDES.core's module template (3.2.1.9068 and later) draws the module's events, and the
+  objects each event reads and writes, at knit time, as `figures/<module>_eventFlow.png` and
+  one `figures/<module>_io_<event>.png` per event. The render now collects these without
+  being listed, and the commit job makes the branch hold exactly the ones the render wrote,
+  so the figure of an event the module no longer has is removed. They are added even where
+  `.gitignore` covers `figures/`, since the README shows them. The render job also installs
+  the font the figures are drawn in (`fonts-noto-core`), and `install-Rmd-pkgs` the packages
+  that draw them (ggplot2, ragg, systemfonts, textshaping, xml2, xmlparsedata). Callers need
+  no change.
+
+- **`render-module-rmd.yaml` can commit other rendered files with the `.md` (`extra-files`).**
+  A module's README shows a version badge that the `.Rmd` downloads at render time, but
+  only the `.md` was committed, so the committed badge kept the version it was first
+  rendered with. List such files, relative to the module folder (e.g.
+  `extra-files: figures/moduleVersionBadge.png`), and the commit job copies each one back
+  and commits it with the `.md`. A listed file the render did not write, or a path outside
+  the module folder, fails the render job. Without the input nothing changes.
+
+- **The module workflows share one system-library list; `pkgdown-module` and `testthat-module` now have the font libraries.**
+  `render-module-rmd`, `pkgdown-module` and `testthat-module` each hand-wrote the same apt
+  list, and the font and shaping libraries added in #100 went into only one. Without them
+  `textshaping` 1.1.0 fails to build where there is no binary yet (ubuntu-26.04). The list
+  now lives in the new `install-module-sysdeps` action, which calls `install-apt-packages`
+  (so installs are cached too). The `extra-apt` inputs work as before.
+
 - **`test-downstream.yaml` now stages the Google Drive secret before the check.**
   It put the raw secret into `GOOGLEDRIVE_AUTH`, where the downstream package's tests
   expect a file path, so they could not log in. It now runs `stage-gdrive-auth` and
