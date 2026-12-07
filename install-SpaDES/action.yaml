@@ -29,4 +29,11 @@ runs:
                              "PredictiveEcology/SpaDES.core@development (HEAD)"),
             require = FALSE, upgrade = as.logical("${{ inputs.upgrade }}"))
           cat("::endgroup::\n")
+          ## Require only warns when an install fails, so this step stayed green and the
+          ## job died a step later on "there is no package called 'SpaDES.core'"
+          ## (2026-12-07: fs could not build on R-devel, so neither could reproducible or
+          ## SpaDES.core). Loading SpaDES.core loads reproducible too.
+          if (!requireNamespace("SpaDES.core", quietly = TRUE))
+            stop("SpaDES.core is not installed; the warnings above name the package ",
+                 "that failed first.", call. = FALSE)
         shell: Rscript {0}

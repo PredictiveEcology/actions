@@ -6,6 +6,9 @@ This action installs quickPlot, reproducible, SpaDES.core and SpaDES.tools from 
 - `PredictiveEcology/reproducible@development`
 - `PredictiveEcology/SpaDES.core@development`
 
+The step fails if SpaDES.core is not installed at the end. A failed install is otherwise
+only a warning, and the job would fail later, in whatever step first loads SpaDES.core.
+
 Note that this action requires the packages `remotes` and `Require` to be installed,
 which can be done via the [`install-Require`](https://github.com/PredictiveEcology/actions/tree/main/install-Require)
 action.
