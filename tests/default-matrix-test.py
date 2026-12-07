@@ -93,3 +93,18 @@ for name, main in [("R-CMD-check", "R-CMD-check"), ("test-coverage", "test-cover
     # A hung install otherwise runs to the 6 h default and holds the module's concurrency group.
     if name in ("testthat-module", "render-module-rmd", "pkgdown-module"):
         check(jobs[main].get("timeout-minutes", 360) <= 60, name + ": " + main + " stops within 60 minutes")
+        check("extra-packages" in inp and "EXTRA_PACKAGES" in str(jobs[main]["steps"]),
+              name + ": installs the caller's extra-packages with the reqdPkgs")
+
+# A branch ruleset requires the check `testthat-module / Test module` (#110), so the default
+# leg keeps that name whatever extra-config adds, and runs on `r-version`.
+tm = load("testthat-module")["jobs"]["testthat-module"]
+cfg = tm["strategy"]["matrix"]["config"]
+check(tm["name"].startswith("${{ matrix.config.default && 'Test module' ||"),
+      "testthat-module: the default leg is named Test module")
+fmt = re.search(r"format\('(.*)', inputs\.r-version\)", cfg).group(1)
+leg = json.loads(fmt.replace("{0}", "release").replace("{{", "{").replace("}}", "}"))
+check(leg == [{"os": "ubuntu-latest", "r": "release", "default": True}],
+      "testthat-module: one default leg, ubuntu-latest on r-version")
+cov = [s for s in tm["steps"] if s.get("name") == "Coverage summary"][0]
+check("matrix.config.default" in cov["if"], "testthat-module: coverage runs on the default leg only")
