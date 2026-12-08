@@ -1,5 +1,9 @@
 # PredictiveEcology/actions (development)
 
+- **`install-module-sysdeps` installs `libuv1-dev`.** fs 2.x links the system libuv, and on
+  R-devel (no P3M binaries) it builds from source; without `uv.h` it failed, and reproducible
+  and SpaDES.core failed with it, so a module workflow's devel leg died before its tests.
+
 - **`testthat-module.yaml` can install extra packages and test on more platforms.**
   `extra-packages` installs R packages the module's metadata does not list, e.g. one that
   another module in an integration test needs; separate them with spaces or newlines. They

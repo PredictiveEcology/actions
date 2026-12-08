@@ -4,7 +4,7 @@ The Ubuntu system libraries that the SpaDES module workflows (`testthat-module`,
 `render-module-rmd`, `pkgdown-module`) need, in one place. It calls
 [install-apt-packages](../install-apt-packages), so installs are capped, retried and cached.
 It includes the font and text-shaping libraries that `systemfonts` and `textshaping` need
-when they build from source.
+when they build from source, and libuv for `fs` (which builds from source on R-devel).
 
 ```yaml
 steps:
