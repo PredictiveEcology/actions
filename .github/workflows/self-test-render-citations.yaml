@@ -24,8 +24,10 @@ on:
     - cron: "23 7 * * 1"
   workflow_dispatch:
 
+## One group per event, so a manual run cannot cancel or replace a weekly one, which would
+## then report nothing.
 concurrency:
-  group: self-test-render-citations-${{ github.ref }}
+  group: self-test-render-citations-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
@@ -46,3 +48,33 @@ jobs:
         shell: bash
       - run: Rscript tests/render-citations-test.R
         shell: bash
+
+  ## GitHub notifies only one user of a failed scheduled run, so a failed weekly run opens an
+  ## issue, or comments on the open one, where everyone watching the repo sees it. A job of
+  ## its own, so the test job keeps a read-only token. always() and `result != 'success'`
+  ## rather than failure(): a job that reaches its timeout-minutes ends "cancelled", not
+  ## "failed". A weekly run cancelled by hand reports too.
+  report-weekly-failure:
+    needs: render-citations
+    if: ${{ always() && github.event_name == 'schedule' && needs.render-citations.result != 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: "Weekly self-test of render-module-rmd's citation step failed"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          n=$(gh issue list --state open --limit 1000 --json number,title \
+                --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --title "$TITLE" --body "$(printf '%s\n\n%s' \
+              "The weekly run of self-test-render-citations failed: $RUN_URL" \
+              "Until it is fixed, some breaks make the step commit a module's .md as rendered, with a warning; others can reach callers' .md files unnoticed. The run log names the failed check. A likely cause is a new bookdown release: the step relies on its bookdown.output.markdown option and the form of its cross-reference links.")"
+          fi
