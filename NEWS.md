@@ -9,15 +9,17 @@
   markdown: citations and the reference list, figure and table numbers, and text references
   are filled in. The chunks do not run again (the input is the knitted `.md`), so the step
   adds a few seconds. Line breaks, front matter and raw HTML (kable tables, figure blocks)
-  are kept as written, apart from bookdown's numbers and text references and, in an
-  `<img>` tag's alt text, a cross-reference cut to its number; a citation inside raw HTML
+  are kept as written, apart from bookdown's numbers and text references; markup inside an
+  `<img>` tag's alt text is removed, as alt text is plain text. A citation inside raw HTML
   stays as typed. If the conversion fails, or its result shows other images than the
-  `.md`, an `<img>` tag as text, or more unresolved references, the `.md` is committed as
-  rendered, with a warning. The `.md` of any other module is byte for byte as before,
+  `.md`, a broken `<img>` tag, or more unresolved references, the `.md` is committed as
+  rendered, with a warning. A citation key that is not in the bibliography gets a warning
+  that names it. The `.md` of any other module is byte for byte as before,
   including one whose `bibliography` sits under another key (`editor_options:` in older
   module templates), which pandoc does not read either. Callers need no change. The new
   `self-test-render-citations.yaml` runs the step on fixture modules, on pull requests and
-  weekly, to catch a bookdown release that changes what the step relies on.
+  weekly, to catch a bookdown release that changes what the step relies on; a failed weekly
+  run opens an issue.
 
 - **`install-module-sysdeps` installs `libuv1-dev`.** fs 2.x links the system libuv, and on
   R-devel (no P3M binaries) it builds from source; without `uv.h` it failed, and reproducible

@@ -63,12 +63,16 @@ read <- function(f) readLines(f, encoding = "UTF-8", warn = FALSE)
 keep <- c("output:", "  bookdown::html_document2:", "    keep_md: yes")
 bib <- "bibliography: refs.bib"
 ## As knitr and kableExtra write them for html_document2: a text reference, a citation, an
-## HTML table and two figure blocks with bookdown labels (the second inside a link, as
-## `fig.link` writes it, with a cross-reference to no label), and an empty reference list.
+## HTML table and three figure blocks with bookdown labels (the second and third inside a
+## link, as `fig.link` writes it: the second with a cross-reference to no label, the third
+## with a text reference), a markdown image whose caption cites, a hand-written <img>, and
+## an empty reference list.
 knitted <- c(
   "(ref:modA) *modA*", "",
   "The range of variation [@fixture]. See Table \\@ref(tab:t1) and Figure \\@ref(fig:f1).",
-  "Quoted 'as typed', from owner/repo@development.", "",
+  "Quoted 'as typed', from owner/repo@development.",
+  ## Pandoc writes these as `a/\>b` and `**Why?**`: neither is a broken tag or a missing key.
+  "Prose with a/>b, and __Why?__ in bold.", "",
   '<table class="table">',
   "<caption>(\\#tab:t1)Parameters of (ref:modA).</caption>",
   "<tbody><tr><td> owner/repo@development </td><td> x &gt; 0 </td></tr></tbody>",
@@ -82,6 +86,15 @@ knitted <- c(
          'alt="Unresolved \\@ref(tab:none)." width="50%" /></a>'),
   '<p class="caption">(\\#fig:f2)Unresolved \\@ref(tab:none).</p>',
   "</div>", "",
+  ## Inside a link too, but with a text reference, whose HTML bookdown leaves in the alt text.
+  '<div class="figure">',
+  paste0('<a href="https://example.org/f3"><img src="figures/f3.png" ',
+         'alt="(ref:modA) range, see Table \\@ref(tab:t1)." width="50%" /></a>'),
+  '<p class="caption">(\\#fig:f3)(ref:modA) range, see Table \\@ref(tab:t1).</p>',
+  "</div>", "",
+  "![Range from [@fixture].](figures/f4.png)", "",
+  ## A hand-written <img> without `/>`, then an internal link and a `/>` on the same line.
+  '<img src="figures/logo.png" width="40"> See the <a href="#appendix">appendix</a>.<br/>', "",
   "## References {-}", "",
   '<div id="refs"></div>', "",
   "## Appendix", "", "After the references."
@@ -138,6 +151,14 @@ check(any(md == '<img src="figures/f1.png" alt="modA events, see Table 1." width
 check(any(md == paste0('<a href="https://example.org/f2"><img src="figures/f2.png" ',
                        'alt="Unresolved ??." width="50%" /></a>')),
       "an <img> inside a link, with an unresolved cross-reference, keeps a valid tag")
+check(any(grepl(paste0('^<a href="https://example.org/f3"><img src="figures/f3.png" ',
+                       'alt="[^"]*modA[^"]* range, see Table 1\\." width="50%" /></a>$'), md)),
+      "an <img> inside a link, with a text reference, keeps a valid tag")
+check(grepl("figures/f4.png", txt, fixed = TRUE),
+      "a markdown image whose caption cites keeps its path")
+check(grepl('<img src="figures/logo.png" width="40"> See the <a href="#appendix">appendix</a>.',
+            txt, fixed = TRUE),
+      "an <img> without `/>` does not take the links after it on the line")
 check(any(md == "<tbody><tr><td> owner/repo@development </td><td> x &gt; 0 </td></tr></tbody>"),
       "raw HTML is kept as written")
 check(grepl("Quoted 'as typed', from owner/repo@development.", txt, fixed = TRUE),
@@ -187,6 +208,27 @@ out <- run_step(d, "modA", code = broken)
 check(attr(out, "status") == 0 && identical(bytes(file.path(d, "modA.md")), before)
       && any(startsWith(out, "::warning::Could not resolve the citations in modA.md")),
       "a conversion that would show an <img> tag as text leaves the .md as rendered")
+
+## 6b. And one that leaves markup in an alt text: here the edit removes only links, so the
+##     third figure's <em> stays, and pandoc ends that tag in `/\>`, again without an error.
+links_only <- sub('gsub("</?[A-Za-z][^<>]*>", "", substring(s, 5)',
+                  'gsub("</?(?:a|strong)\\\\b[^<>]*>", "", substring(s, 5)', step$run, fixed = TRUE)
+check(!identical(links_only, step$run), "the test can make the <img> edit remove only links")
+d <- fixture(c(keep, bib))
+before <- bytes(file.path(d, "modA.md"))
+out <- run_step(d, "modA", code = links_only)
+check(attr(out, "status") == 0 && identical(bytes(file.path(d, "modA.md")), before)
+      && any(startsWith(out, "::warning::Could not resolve the citations in modA.md")),
+      "a conversion that would end an <img> tag in `/\\>` leaves the .md as rendered")
+
+## 6c. A key that is not in the bibliography: the .md is converted, and the run warns.
+d <- fixture(c(keep, bib), body = c(knitted, "", "Also [@nosuchkey]."))
+out <- run_step(d, "modA")
+txt <- paste(read(file.path(d, "modA.md")), collapse = "\n")
+check(attr(out, "status") == 0 && grepl('class="csl-entry"', txt)
+      && any(out == "::warning::modA.md cites keys not in the bibliography: nosuchkey")
+      && !any(grepl("Could not resolve", out)),
+      "a key not in the bibliography is named in a warning, and the .md is converted")
 
 ## 7. A small real .Rmd, rendered by the workflow's own render step and then converted: a
 ##    knitr::kable() HTML table and a base-graphics figure whose caption has a text
