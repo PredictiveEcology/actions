@@ -82,6 +82,15 @@ on:
         required: false
         type: string
         default: ""
+      extra-packages:
+        description: >-
+          Additional R packages, separated by spaces or newlines, for what the
+          render needs beyond the module's reqdPkgs. Installed by Require together
+          with the reqdPkgs, so each is a Require spec (`kableExtra`,
+          `owner/repo@ref`); pak refs such as `any::pkg` do not work here.
+        required: false
+        type: string
+        default: ""
       extra-files:
         description: >-
           Other files the render writes that the repository tracks, committed
@@ -222,6 +231,7 @@ jobs:
         env:
           MODULE: ${{ inputs.module }}
           MODULE_DIR: ${{ inputs.module-dir }}
+          EXTRA_PACKAGES: ${{ inputs.extra-packages }}
         run: |
           ## packages() returns one element per module, and that element is the
           ## character vector of that module's reqdPkgs. Indexing it twice --
@@ -232,7 +242,8 @@ jobs:
           m <- Sys.getenv("MODULE")
           md <- Sys.getenv("MODULE_DIR"); mp <- if (nzchar(md)) dirname(md) else ".."
           pkgs <- SpaDES.core::packages(modules = m, paths = mp)
-          Require::Require(pkgs[[1]])
+          pkgs <- c(pkgs[[1]], strsplit(trimws(Sys.getenv("EXTRA_PACKAGES")), "[[:space:]]+")[[1]])
+          Require::Require(pkgs)
 
       ## After the dependency install on purpose, so a `Depends-on:` PR overrides it.
       - uses: PredictiveEcology/actions/install-depends-on@main

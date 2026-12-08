@@ -74,6 +74,15 @@ on:
         required: false
         type: string
         default: ""
+      extra-packages:
+        description: >-
+          Additional R packages, separated by spaces or newlines, for what the
+          site build needs beyond the module's reqdPkgs. Installed by Require
+          together with the reqdPkgs, so each is a Require spec (`kableExtra`,
+          `owner/repo@ref`); pak refs such as `any::pkg` do not work here.
+        required: false
+        type: string
+        default: ""
 
 ## See render-module-rmd.yaml (#33): without the `-reusable` suffix this group
 ## collides with a caller's own `${{ github.workflow }}-${{ github.ref }}` group
@@ -175,10 +184,12 @@ jobs:
         shell: Rscript {0}
         env:
           MODULE: ${{ inputs.module }}
+          EXTRA_PACKAGES: ${{ inputs.extra-packages }}
         run: |
           m <- Sys.getenv("MODULE")
           pkgs <- SpaDES.core::packages(modules = m, paths = "..")
-          Require::Require(pkgs[[1]])
+          pkgs <- c(pkgs[[1]], strsplit(trimws(Sys.getenv("EXTRA_PACKAGES")), "[[:space:]]+")[[1]])
+          Require::Require(pkgs)
 
       ## After the dependency install on purpose, so a `Depends-on:` PR overrides it.
       - uses: PredictiveEcology/actions/install-depends-on@main

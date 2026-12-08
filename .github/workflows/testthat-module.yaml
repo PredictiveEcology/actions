@@ -63,10 +63,19 @@ on:
         required: false
         type: string
         default: ""
+      r-version:
+        description: >-
+          R version of the default leg (ubuntu-latest), passed to setup-r. Legs
+          added by `extra-config` set their own.
+        required: false
+        type: string
+        default: "release"
       extra-config:
         description: >-
-          Extra matrix legs appended via `include`. E.g.
-          '[{"config":{"os":"windows-latest","r":"release"}}]'
+          Extra matrix legs appended via `include` (JSON array of {config:{os, r}}
+          objects), each run as its own job named `Test module (<os>, <r>)`.
+          Default none. E.g. '[{"config":{"os":"windows-latest","r":"release"}}]'
+        required: false
         type: string
         default: "[]"
       system-deps:
@@ -85,7 +94,11 @@ on:
         default: ""
       extra-packages:
         description: >-
-          Additional R packages, separated by spaces or newlines.
+          Additional R packages, separated by spaces or newlines, for what the
+          tests need beyond the module's reqdPkgs (modules have no Suggests).
+          Installed by Require together with the reqdPkgs, so each is a Require
+          spec (`googledrive`, `owner/repo@ref`); pak refs such as `any::pkg` do
+          not work here.
         required: false
         type: string
         default: ""
@@ -150,7 +163,11 @@ jobs:
     ## A skipped gate (the default) lets the job run exactly as before.
     if: ${{ !cancelled() && needs.depends-on-gate.result != 'failure' && (needs.depends-on-gate.result == 'skipped' || needs.depends-on-gate.outputs.ready == 'true') }}
     runs-on: ${{ matrix.config.os }}
-    name: ${{ matrix.config.os }} (${{ matrix.config.r }})
+    ## The default leg keeps the name `Test module`: branch rulesets require the check
+    ## by that name (`testthat-module / Test module`; burnSummaries' development, 2026-12),
+    ## and a renamed job leaves the required check pending forever (#110). Legs from
+    ## `extra-config` carry their os and R so each gets a distinct name.
+    name: ${{ matrix.config.default && 'Test module' || format('Test module ({0}, {1})', matrix.config.os, matrix.config.r) }}
 
     ## Without a cap a hung dependency install runs to GitHub's 6 h default and holds this
     ## module's concurrency group; successful runs take a median 7-9 min, at most 39 (2026-10).
@@ -161,7 +178,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        config: ${{ fromJSON('[{"os":"ubuntu-latest","r":"release"}]') }}
+        ## One default leg on `r-version`; `default` marks it for the job name and the
+        ## coverage step. `{{`/`}}` are format()'s escaped braces.
+        config: ${{ fromJSON(format('[{{"os":"ubuntu-latest","r":"{0}","default":true}}]', inputs.r-version)) }}
         include: ${{ fromJSON(inputs.extra-config) }}
 
     ## Every GitHub install here -- Require itself, then each `owner/repo@ref` in the
@@ -172,6 +191,8 @@ jobs:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       MODULE: ${{ inputs.module }}
       MODULE_DIR: ${{ inputs.module-dir }}
+      ## Lets a test tell the legs apart, as in R-CMD-check: 'release', 'devel', ...
+      R_VERSION_LABEL: ${{ matrix.config.r }}
 
     steps:
       - uses: actions/checkout@v7
@@ -291,7 +312,7 @@ jobs:
             if (!nzchar(sa) && !nzchar(tp)) return(invisible())
             if (!requireNamespace("googledrive", quietly = TRUE))
               stop("A Google Drive credential was passed, but googledrive is not installed; ",
-                   "add it to the module's reqdPkgs.")
+                   "add it to the module's reqdPkgs or to the workflow's extra-packages.")
             if (googledrive::drive_has_token()) return(invisible())
             if (nzchar(sa)) {
               googledrive::drive_auth(path = sa)
@@ -344,9 +365,10 @@ jobs:
       ## credential -- the org-level CODECOV_TOKEN reaches module repositories, so
       ## uploading later needs only the secret declared here and an upload step like
       ## test-coverage.yaml's. moduleCoverage() reports against <module>.R, not the
-      ## generated R/ copy.
+      ## generated R/ copy. Default leg only: it runs the whole suite again, and every
+      ## leg would append its own table to the summary.
       - name: Coverage summary
-        if: ${{ inputs.coverage && steps.has_tests.outputs.found == 'true' }}
+        if: ${{ inputs.coverage && matrix.config.default && steps.has_tests.outputs.found == 'true' }}
         shell: Rscript {0}
         ## moduleCoverage() runs the tests again, so it needs the same credential.
         env:
