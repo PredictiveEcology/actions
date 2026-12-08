@@ -13,10 +13,12 @@ runs:
         run: |
           ## What the SpaDES metapackage pulled in, named directly. CRAN archived the
           ## metapackage on 2026-07-13, so installing it meant a source build from the
-          ## CRAN archive on every run.
+          ## CRAN archive on every run. Not SpaDES.core (nor reproducible, though SpaDES.tools
+          ## brings it in): its development version is installed below, and a CRAN copy
+          ## would hide a failed install from the check at the end.
           cat("::group::Installing SpaDES packages from CRAN \n")
           Require::setLinuxBinaryRepo()
-          Require::Require(c("quickPlot", "reproducible", "SpaDES.core", "SpaDES.tools"),
+          Require::Require(c("quickPlot", "SpaDES.tools"),
             require = FALSE, upgrade = as.logical("${{ inputs.upgrade }}"))
           cat("::endgroup::\n")
           ## The module workflows use development reproducible and SpaDES.core
@@ -29,4 +31,11 @@ runs:
                              "PredictiveEcology/SpaDES.core@development (HEAD)"),
             require = FALSE, upgrade = as.logical("${{ inputs.upgrade }}"))
           cat("::endgroup::\n")
+          ## Require only warns when an install fails, so this step stayed green and the
+          ## job died a step later on "there is no package called 'SpaDES.core'"
+          ## (2026-12-07: fs could not build on R-devel, so neither could reproducible or
+          ## SpaDES.core). Loading SpaDES.core loads reproducible too.
+          if (!requireNamespace("SpaDES.core", quietly = TRUE))
+            stop("SpaDES.core is not installed; the warnings above name the package ",
+                 "that failed first.", call. = FALSE)
         shell: Rscript {0}
