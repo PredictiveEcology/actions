@@ -32,7 +32,7 @@ ORDER = ["R-CMD-check", "test-coverage", "pkgdown", "test-downstream", "revdeps"
 CORE = {
     "package": ["system-deps", "pandoc", "extra-env", "dependencies", "extra-packages",
                 "post-install", "extra-repositories", "cache-version"],
-    "module": ["system-deps", "extra-apt", "r-version"],
+    "module": ["system-deps", "extra-apt", "extra-packages", "r-version"],
 }
 
 YES, GAP, NA = "\u2705", "\u26a0\ufe0f", "\u2013"
@@ -125,11 +125,14 @@ def r_versions(doc, call):
                 m = re.search(r"fromJSON\(inputs\.([\w-]+)\)", spec)
                 if m:
                     from_input.append(m.group(1))
+                elif "inputs.r-version" in spec:
+                    # A default leg built with format() around the input (testthat-module).
+                    from_input.append("r-version")
     parts = []
     if fixed:
         parts.append(", ".join(sorted(set(fixed))))
     for name in dict.fromkeys(from_input):
-        parts.append(f"+ caller's `{name}`" if fixed else f"caller's `{name}`")
+        parts.append(f"+ caller's `{name}`" if parts else f"caller's `{name}`")
     if not parts:
         parts.append(f"caller's `r-version`" if "r-version" in (call.get("inputs") or {}) else "release")
     return " ".join(parts)

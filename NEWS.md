@@ -2,11 +2,15 @@
 
 - **`testthat-module.yaml` can install extra packages and test on more platforms.**
   `extra-packages` installs R packages the module's metadata does not list, e.g. one that
-  another module in an integration test needs; separate them with spaces or newlines.
-  `extra-config` adds matrix legs in the same format as R-CMD-check's, e.g.
-  `'[{"config":{"os":"windows-latest","r":"release"}}]'`; the default is still one
-  ubuntu-latest/release job. It replaces `r-version`, which no caller passed. The job is now
-  named `ubuntu-latest (release)` rather than `Test module`. With `module-dir`, the
+  another module in an integration test needs; separate them with spaces or newlines. They
+  are installed by Require with the reqdPkgs, so each is a Require spec (`owner/repo@ref`),
+  not a pak ref. `render-module-rmd.yaml` and `pkgdown-module.yaml` take `extra-packages`
+  too. `extra-config` adds matrix legs in the same format as R-CMD-check's, e.g.
+  `'[{"config":{"os":"windows-latest","r":"release"}}]'`, each named
+  `Test module (<os>, <r>)`. The default job is unchanged: one ubuntu-latest job on
+  `r-version`, still named `Test module`, so a ruleset that requires
+  `testthat-module / Test module` keeps working (#110). Coverage runs on the default job
+  only, and `R_VERSION_LABEL` tells a test which leg it is on. With `module-dir`, the
   neighbouring modules are linked by a directory junction on Windows when a symlink is not
   allowed, and a link that fails stops the run instead of leaving the module missing.
 
