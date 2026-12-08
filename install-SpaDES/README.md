@@ -1,7 +1,8 @@
 # install-SpaDES
 
-This action installs quickPlot, reproducible, SpaDES.core and SpaDES.tools from CRAN
-(what the archived `SpaDES` metapackage pulled in), then the development branches of:
+This action installs quickPlot and SpaDES.tools from CRAN (with reproducible and
+SpaDES.core, what the archived `SpaDES` metapackage pulled in), then the development
+branches of:
 
 - `PredictiveEcology/reproducible@development`
 - `PredictiveEcology/SpaDES.core@development`
