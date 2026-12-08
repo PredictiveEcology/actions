@@ -441,8 +441,9 @@ jobs:
         shell: bash
         run: |
           figlet ok
-          ## What systemfonts and textshaping need to compile from source.
-          pkg-config --modversion fontconfig freetype2 fribidi harfbuzz
+          ## What systemfonts and textshaping need to compile from source, and fs's
+          ## configure (it asks pkg-config for libuv).
+          pkg-config --modversion fontconfig freetype2 fribidi harfbuzz libuv
           dpkg -s libmagick++-dev libgit2-dev libglpk-dev libxml2-dev libcurl4-openssl-dev python3-gdal > /dev/null
 
   ## Pure logic, no network. The regression this guards: the end of `Remotes:`
