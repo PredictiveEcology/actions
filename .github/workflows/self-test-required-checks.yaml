@@ -1,0 +1,42 @@
+## Self-test: every check a PredictiveEcology branch requires from a reusable workflow here
+## still exists (tests/required-checks-test.py).
+##
+## A branch rule names a required check as `<caller job> / <job name>`. Renaming a job here
+## leaves that check pending forever on the caller's pull requests (#110). The test reads
+## the rules of every public PredictiveEcology repository, so it is a workflow of its own:
+## it needs the network, and it runs weekly, since a repository can add a rule at any time
+## with nothing changed here.
+
+name: self-test-required-checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/**"
+      - "tests/required-checks-test.py"
+  schedule:
+    - cron: "41 7 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: self-test-required-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  required-checks:
+    name: required checks still exist
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: pip install pyyaml && python3 tests/required-checks-test.py
+        shell: bash
+        env:
+          ## Reads public repositories only; about 700 requests, within the token's 1000 an hour.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
