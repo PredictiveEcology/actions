@@ -20,6 +20,11 @@
   `self-test-render-citations.yaml` runs the step on fixture modules, on pull requests and
   weekly, to catch a bookdown release that changes what the step relies on; a failed weekly
   run opens an issue.
+- **`install-SpaDES` fails when SpaDES.core did not install.** A failed install was only a
+  warning, so the step stayed green and the job failed a step later with "there is no
+  package called 'SpaDES.core'". The error now comes from this step and points to the
+  warnings that name the package that failed first. SpaDES.core is no longer installed from
+  CRAN before its development version, where that copy hid a failed GitHub install.
 
 - **`install-module-sysdeps` installs `libuv1-dev`.** fs 2.x links the system libuv, and on
   R-devel (no P3M binaries) it builds from source; without `uv.h` it failed, and reproducible

@@ -1,10 +1,14 @@
 # install-SpaDES
 
-This action installs quickPlot, reproducible, SpaDES.core and SpaDES.tools from CRAN
-(what the archived `SpaDES` metapackage pulled in), then the development branches of:
+This action installs quickPlot and SpaDES.tools from CRAN (with reproducible and
+SpaDES.core, what the archived `SpaDES` metapackage pulled in), then the development
+branches of:
 
 - `PredictiveEcology/reproducible@development`
 - `PredictiveEcology/SpaDES.core@development`
+
+The step fails if SpaDES.core is not installed at the end. A failed install is otherwise
+only a warning, and the job would fail later, in whatever step first loads SpaDES.core.
 
 Note that this action requires the packages `remotes` and `Require` to be installed,
 which can be done via the [`install-Require`](https://github.com/PredictiveEcology/actions/tree/main/install-Require)
