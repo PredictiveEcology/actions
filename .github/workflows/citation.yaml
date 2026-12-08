@@ -109,6 +109,9 @@ jobs:
 
   commit:
     needs: build
+    ## Only on a branch. A `release` run has a tag as its ref, and pushing HEAD to it
+    ## would fail; its build job still runs, as a check.
+    if: ${{ github.ref_type == 'branch' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -119,19 +122,36 @@ jobs:
           ## leave a write-scoped credential on disk.
           persist-credentials: false
 
+      ## Into a scratch folder, not the checkout: the next step resets the checkout to
+      ## the branch tip, then copies the file in.
       - uses: actions/download-artifact@v8
         with:
           name: citation-cff
+          path: ${{ runner.temp }}/citation
 
       - name: Commit results
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           git config --local user.name "github-actions[bot]"
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add CITATION.cff
-          ## `git commit` exits non-zero when there is nothing staged, which is
-          ## the normal no-change case -- exit cleanly rather than pushing.
-          git commit -m 'Update CITATION.cff' || exit 0
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-            "HEAD:${GITHUB_REF_NAME}"
+          ## Commit onto the branch tip, not the commit that started the run: the branch
+          ## may have moved since, and a push from the old commit is rejected. As in
+          ## render-module-rmd: fetch the tip, put the new file on it, push, and on a
+          ## rejection try again from a fresh fetch.
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          for i in 1 2 3; do
+            if git fetch --depth=1 "$remote" "${GITHUB_REF_NAME}"; then
+              git reset --hard FETCH_HEAD
+              cp "${RUNNER_TEMP}/citation/CITATION.cff" CITATION.cff
+              git add CITATION.cff
+              ## `git commit` exits non-zero when nothing is staged, which is the
+              ## normal no-change case -- exit cleanly rather than pushing.
+              git commit -m 'Update CITATION.cff' || exit 0
+              git push "$remote" "HEAD:${GITHUB_REF_NAME}" && exit 0
+            fi
+            sleep $((i * 5))
+          done
+          exit 1
