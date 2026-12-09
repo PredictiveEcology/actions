@@ -144,6 +144,15 @@ on:
           that hits this limit is only shown as cancelled.
         type: number
         default: 120
+      check-readme-badges:
+        description: >-
+          Whether to check the README's GitHub Actions badges (a separate
+          one-minute job). It fails on the old `/workflows/<name>/badge.svg`
+          link, which shows "no status" for a branch, on a badge for a
+          workflow file that does not exist, and on a `?branch=` that does not
+          exist. Set false to skip.
+        type: boolean
+        default: true
     secrets:
       GOOGLEDRIVE_AUTH:
         description: >-
@@ -378,3 +387,13 @@ jobs:
           started: ${{ steps.t-check0.outputs.t }}
           ended: ${{ steps.t-check1.outputs.t }}
           limit: ${{ inputs.check-timeout-minutes }}
+
+  ## Cheap and separate from the matrix, so a stale badge does not hide or
+  ## delay the check results. See check-readme-badges/README.md.
+  readme-badges:
+    if: ${{ inputs.check-readme-badges }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: PredictiveEcology/actions/check-readme-badges@main

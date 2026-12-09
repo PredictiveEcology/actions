@@ -1,0 +1,63 @@
+name: 'check-readme-badges'
+description: >-
+  Fail when a README's GitHub Actions badge cannot show a status: the old
+  `/workflows/<name>/badge.svg` link (it shows "no status" for a branch, and can
+  show "failing" when the checks pass), a workflow file that does not exist, or a
+  `?branch=` that does not exist.
+author: 'PredictiveEcology'
+
+inputs:
+  path:
+    description: "Directory holding the README(s) and `.github/workflows/`."
+    required: false
+    default: "."
+  repository:
+    description: "owner/repo whose badges are checked; badges for other repositories are ignored."
+    required: false
+    default: ${{ github.repository }}
+  token:
+    description: "Token used to look up branches (works for private repositories)."
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: "composite"
+  steps:
+    - shell: bash
+      working-directory: ${{ inputs.path }}
+      env:
+        REPO: ${{ inputs.repository }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: |
+        set -uo pipefail
+        rc=0
+        checked=0
+        ## GitHub repository names are case-insensitive, and READMEs mix cases.
+        repo_re="$(printf '%s' "$REPO" | sed 's/[.]/[.]/g')"
+        for f in README.md README.Rmd; do
+          [ -f "$f" ] || continue
+          ## One badge URL per line of output, with its line number.
+          while IFS=: read -r line url; do
+            checked=$((checked + 1))
+            if printf '%s' "$url" | grep -qiE "^https://github\.com/$repo_re/workflows/"; then
+              ## The old link names the workflow by its `name:`; suggest the file that carries it.
+              name="$(printf '%s' "$url" | sed -E 's#^.*/workflows/([^/]+)/badge\.svg.*#\1#')"
+              file="$(grep -lE "^name:[[:space:]]*['\"]?$name['\"]?[[:space:]]*$" .github/workflows/*.y*ml 2>/dev/null | head -1 | xargs -r basename)"
+              echo "::error file=$f,line=$line::Old badge link $url shows \"no status\" for a branch. Use https://github.com/$REPO/actions/workflows/${file:-<file>.yaml}/badge.svg (what usethis::use_github_actions_badge() writes)."
+              rc=1
+              continue
+            fi
+            wf="$(printf '%s' "$url" | sed -E 's#^.*/actions/workflows/([^/]+)/badge\.svg.*#\1#')"
+            if [ ! -f ".github/workflows/$wf" ]; then
+              echo "::error file=$f,line=$line::Badge $url names .github/workflows/$wf, which does not exist."
+              rc=1
+            fi
+            branch="$(printf '%s' "$url" | sed -nE 's#.*[?&]branch=([^&]+).*#\1#p')"
+            if [ -n "$branch" ] && ! gh api "repos/$REPO/branches/$branch" --silent 2>/dev/null; then
+              echo "::error file=$f,line=$line::Badge $url names branch '$branch', which does not exist in $REPO."
+              rc=1
+            fi
+          done < <(grep -noiE "https://github\.com/$repo_re/(actions/)?workflows/[^)\"' ]+/badge\.svg[^)\"' ]*" "$f")
+        done
+        echo "Checked $checked GitHub Actions badge(s) in $REPO."
+        exit "$rc"
