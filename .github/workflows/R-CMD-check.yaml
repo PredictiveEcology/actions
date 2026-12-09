@@ -255,6 +255,8 @@ jobs:
       postgres:
         image: ${{ (inputs.postgres && matrix.config.os == 'ubuntu-latest' && matrix.config.r == 'release' && !matrix.config.nosuggests) && 'postgres:16' || '' }}
         env:
+          # Not a secret: the default password of a throwaway database that exists only on this
+          # runner for the length of the job, holds only test data, and is not reachable from outside.
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
