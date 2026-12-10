@@ -183,6 +183,7 @@ it; the legend is under the second table.
 | `deps-timeout-minutes` | ✅ `60` | – | – | – | – | – | – | – | – | – |
 | `extra-files` | – | – | – | – | – | – | ✅ `""` | – | – | – |
 | `module-dir` | – | – | – | – | – | – | ✅ `""` | ✅ `""` | – | – |
+| `postgres` | ✅ `false` | – | – | – | – | – | – | – | – | – |
 | `timeout-minutes` | ✅ `120` | – | – | – | – | – | – | – | – | – |
 
 <!-- END GENERATED: inputs -->
