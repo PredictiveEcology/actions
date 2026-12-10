@@ -3,7 +3,8 @@
 - **`R-CMD-check.yaml` checks the README's GitHub Actions badges.** Most PE packages used
   the old badge link, `/workflows/R-CMD-check/badge.svg`, which shows "no status" whenever it
   names a branch, and "failing" for several packages whose checks pass. A new one-minute job,
-  `readme-badges`, runs the new `check-readme-badges` action. It fails on the old link form, on a
+  `readme-badges`, runs the new `check-readme-badges` action on a push to `main` (a merge into
+  it) only; it does not run on pull requests or other branches. It fails on the old link form, on a
   badge for a workflow file that does not exist, and on a `?branch=` that does not exist, with an
   error on the README line. Badges for other repositories, Codecov and CRAN are not checked.
   Callers need no change; set `check-readme-badges: false` to skip it. The self-test runs it on a

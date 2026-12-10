@@ -18,4 +18,4 @@ README line. Codecov and CRAN badges are not checked.
 | `repository` | `owner/repo` whose badges are checked; default the calling repository |
 | `token` | used to look up branches; default `github.token` |
 
-Used by the `R-CMD-check` workflow (input `check-readme-badges`, default `true`).
+Used by the `R-CMD-check` workflow on a push to `main` only (input `check-readme-badges`, default `true`).
