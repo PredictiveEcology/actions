@@ -50,6 +50,7 @@ on:
       - "*/action.yml"
       - ".github/dependabot.yml"
       - "tests/fixture/**"
+      - "tests/readme-badges/**"
       - ".github/workflows/self-test.yaml"
       - ".github/workflows/ecosystem-test.yaml"
       ## The reusable workflows themselves. Without these, a PR that touches
@@ -624,6 +625,30 @@ jobs:
   ## invisible until someone reads the file. `unpin-remotes` arrived in #66 and
   ## was already missing from the list days later; review caught it, CI could
   ## not have. This is the check that closes that.
+  check-readme-badges:
+    name: check-readme-badges passes a good README and flags each bad badge
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./check-readme-badges
+        with:
+          path: tests/readme-badges/good
+          repository: PredictiveEcology/actions
+
+      - id: bad
+        continue-on-error: true
+        uses: ./check-readme-badges
+        with:
+          path: tests/readme-badges/bad
+          repository: PredictiveEcology/actions
+
+      - name: The bad README must fail
+        if: steps.bad.outcome != 'failure'
+        run: |
+          echo "::error::check-readme-badges passed tests/readme-badges/bad, which has three broken badges."
+          exit 1
+
   dependabot-directories:
     name: dependabot.yml lists every composite action
     runs-on: ubuntu-latest

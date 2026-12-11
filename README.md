@@ -176,6 +176,7 @@ it; the legend is under the second table.
 | `timeout` | – | – | – | – | ✅ `30` | – | – | – | – | – |
 | `downstream` | – | – | – | ✅ **required** | – | – | – | – | – | – |
 | `run-in-tmux` | – | ✅ `false` | – | – | – | – | – | – | – | – |
+| `check-readme-badges` | ✅ `true` | – | – | – | – | – | – | – | – | – |
 | `check-timeout-minutes` | ✅ `45` | – | – | – | – | – | – | – | – | – |
 | `depends-on-gate` | ✅ `false` | ✅ `false` | ✅ `false` | – | – | – | ✅ `false` | ✅ `false` | ✅ `false` | – |
 | `depends-on-reduced-matrix` | ✅ `false` | – | – | – | – | – | – | – | – | – |
@@ -224,6 +225,7 @@ no reusable workflow fits. For details and example usage see each action's
 1. [install-Rmd-pkgs](https://github.com/PredictiveEcology/actions/tree/main/install-Rmd-pkgs) - installs packages commonly needed to render SpaDES module manuals;
 1. [install-SpaDES](https://github.com/PredictiveEcology/actions/tree/main/install-SpaDES) - installs `SpaDES` packages;
 1. [install-spatial-deps](https://github.com/PredictiveEcology/actions/tree/main/install-spatial-deps) - system dependencies for geospatial packages on Ubuntu Linux and macOS;
+1. [check-readme-badges](https://github.com/PredictiveEcology/actions/tree/main/check-readme-badges) - fail on a README badge that cannot show a status (old link form, missing workflow file or branch);
 1. [report-timeout](https://github.com/PredictiveEcology/actions/tree/main/report-timeout) - say "Timed out" when a step hit its `timeout-minutes`;
 1. [setup-r-deps](https://github.com/PredictiveEcology/actions/tree/main/setup-r-deps) - R, pandoc, system deps and the package dependency cache in one step;
 1. [stage-gdrive-auth](https://github.com/PredictiveEcology/actions/tree/main/stage-gdrive-auth) - stage a Google Drive credential for tests that need one;
