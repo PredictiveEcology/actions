@@ -22,8 +22,12 @@ repeat run installs from local files and downloads nothing.
 | --- | --- |
 | `cache-hit` | `true` when the `.deb` files came from the cache |
 
-The cache key is the runner OS, architecture, Ubuntu version, runner `ImageVersion`
-and a hash of the sorted package list. The apt lists are saved with the `.deb`
+The cache key is the runner OS, architecture, Ubuntu version and a hash of the
+sorted package list, plus the run ID; a restore takes the newest entry for that
+package list. The runner `ImageVersion` is deliberately not in the key: it changes
+about weekly, and every update made every repo download again. If an older entry
+no longer installs on a newer image, the action downloads as usual and saves a
+fresh entry. The apt lists are saved with the `.deb`
 files, so a hit needs no `apt-get update`. A cache restore or save problem never
 fails the job; apt then downloads as before. If installing from the cache fails,
 the action runs `apt-get update` and installs normally.

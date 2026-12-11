@@ -16,7 +16,7 @@ inputs:
 outputs:
   cache-hit:
     description: "'true' when the .deb files came from the cache."
-    value: ${{ steps.restore.outputs.cache-hit }}
+    value: ${{ steps.install.outputs.hit }}
 
 runs:
   using: "composite"
@@ -54,7 +54,14 @@ runs:
         {
           echo "list=$list"
           echo "dir=$dir"
-          echo "key=apt-${RUNNER_OS}-${RUNNER_ARCH}-${VERSION_ID}-${ImageVersion:-noimage}-${hash}"
+          ## No runner ImageVersion in the key: images change about weekly, and keying on
+          ## them made every repo miss after each update (a month of org CI: ~1,100 job-min
+          ## lost). A cache from an older image is still safe: if apt cannot install from it,
+          ## the install falls back to a download and saves a fresh entry. Entries are saved
+          ## under a per-run suffix, because a key cannot be overwritten; the restore takes
+          ## the newest entry with this prefix.
+          echo "prefix=apt-${RUNNER_OS}-${RUNNER_ARCH}-${VERSION_ID}-${hash}-"
+          echo "key=apt-${RUNNER_OS}-${RUNNER_ARCH}-${VERSION_ID}-${hash}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           echo "cache=${USE_CACHE}"
         } >> "$GITHUB_OUTPUT"
 
@@ -70,6 +77,7 @@ runs:
           ${{ steps.prep.outputs.dir }}/debs/*.deb
           ${{ steps.prep.outputs.dir }}/lists.tar
         key: ${{ steps.prep.outputs.key }}
+        restore-keys: ${{ steps.prep.outputs.prefix }}
 
     - name: Install apt packages
       id: install
@@ -80,7 +88,8 @@ runs:
         NEEDRESTART_MODE: a
         LIST: ${{ steps.prep.outputs.list }}
         DIR: ${{ steps.prep.outputs.dir }}
-        HIT: ${{ steps.restore.outputs.cache-hit }}
+        ## The exact key is new each run, so a hit is any prefix match.
+        HIT: ${{ steps.restore.outputs.cache-matched-key && 'true' || 'false' }}
       run: |
         set -uo pipefail
         ## Each apt call is wrapped in `timeout` and retried.
@@ -99,8 +108,10 @@ runs:
           echo "::error::'$2' still failing after 3 attempts"
           return 1
         }
+        echo "hit=$HIT" >> "$GITHUB_OUTPUT"
         install_cmd="sudo -E apt-get install -y --no-install-recommends -o Dir::Cache::Archives=$DIR/debs $LIST"
         done_=false
+        downloaded=false
         if [ "$HIT" = "true" ] && [ -f "$DIR/lists.tar" ]; then
           ## Lists and .debs were saved together, so they agree on versions and
           ## apt can install from local files without touching the mirror.
@@ -113,20 +124,25 @@ runs:
           echo "::endgroup::"
         fi
         if [ "$done_" != "true" ]; then
+          downloaded=true
           retry 5m  "sudo -E apt-get update -y"
           ## Downloads run under their own timeout: killing one is harmless, and the next
           ## attempt keeps what was fetched. The install then reads only local files.
           retry 10m "$install_cmd --download-only"
           retry 10m "$install_cmd"
+          ## After a fallback the folder also holds the restored .debs; drop the versions
+          ## the fresh lists no longer offer, so the new entry does not grow run by run.
+          sudo apt-get autoclean -y -o Dir::Cache::Archives="$DIR/debs" > /dev/null || true
         fi
-        ## What the next run will restore. Created only when this run had to download.
-        if [ "$HIT" != "true" ] && ls "$DIR"/debs/*.deb > /dev/null 2>&1; then
+        ## What the next run will restore. Saved whenever this run had to download,
+        ## including a fallback after a hit, so a cache apt can no longer use is replaced.
+        if [ "$downloaded" = "true" ] && ls "$DIR"/debs/*.deb > /dev/null 2>&1; then
           sudo tar -C /var/lib/apt --exclude=lists/lock --exclude=lists/partial -cf "$DIR/lists.tar" lists \
             && sudo chown "$(id -u):$(id -g)" "$DIR/lists.tar" && echo "save=true" >> "$GITHUB_OUTPUT"
         fi
 
     - name: Save apt package cache
-      if: runner.os == 'Linux' && inputs.cache == 'true' && steps.restore.outputs.cache-hit != 'true' && steps.install.outputs.save == 'true'
+      if: runner.os == 'Linux' && inputs.cache == 'true' && steps.install.outputs.save == 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:

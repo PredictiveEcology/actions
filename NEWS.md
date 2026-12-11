@@ -1,5 +1,17 @@
 # PredictiveEcology/actions (development)
 
+- **`install-apt-packages` keeps its cache across runner image updates.** The cache key held
+  the runner `ImageVersion`, which changes about weekly, so after each update every repo
+  downloaded its apt packages again (in the month from 2026-11-04, ~1,100 job-minutes of the
+  org's CI). The key is now the Ubuntu version and the package list, saved with a per-run
+  suffix and restored by prefix. If an older entry no longer installs, the action downloads
+  as before and saves a fresh entry. The `cache-hit` output means a restored entry was used.
+- **`install-spatial-deps` also installs what `r-lib/actions/setup-r` apt-installs**
+  (`gdebi-core qpdf devscripts ghostscript`), in its cached transaction, so setup-r's own
+  uncached install becomes a no-op. The workflows that call setup-r directly
+  (test-coverage, test-downstream, pkgdown, the module workflows) and repos with their own
+  workflow copies were paying for that download each job (~1,800 job-minutes a month). Set
+  the new `setup-r-packages: false` input in a job that does not run setup-r.
 - **`render-module-rmd.yaml` resolves the citations in the `.md` of a module with a bibliography.**
   The `.md` that `keep_md: yes` leaves is the knitted markdown, written before pandoc's
   citeproc and bookdown's cross-reference pass, so a module's README showed `[@key]`,

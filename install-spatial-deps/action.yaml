@@ -10,6 +10,17 @@ inputs:
       download and one cache entry rather than several. Ignored off Linux.
     required: false
     default: ""
+  setup-r-packages:
+    description: >-
+      Also install, on Linux, the apt packages r-lib/actions/setup-r installs
+      (gdebi-core qpdf devscripts ghostscript), in the same cached transaction.
+      setup-r runs `apt-get install` for them itself, uncached, and nearly every
+      caller runs setup-r next; that install cost the org's CI about 1,800
+      job-minutes a month, at times 6 minutes a job on a slow mirror. With them
+      already installed, setup-r's install is a no-op. Set "false" in a job that
+      does not run setup-r.
+    required: false
+    default: "true"
 
 outputs:
   abi:
@@ -42,7 +53,10 @@ runs:
         if: runner.os == 'Linux'
         uses: PredictiveEcology/actions/install-apt-packages@main
         with:
-          packages: pkg-config libudunits2-dev libgdal-dev libgeos-dev libproj-dev libsqlite3-dev ${{ inputs.extra-apt-packages }}
+          packages: >-
+            pkg-config libudunits2-dev libgdal-dev libgeos-dev libproj-dev libsqlite3-dev
+            ${{ inputs.setup-r-packages == 'true' && 'gdebi-core qpdf devscripts ghostscript' || '' }}
+            ${{ inputs.extra-apt-packages }}
       - name: Check the geospatial libraries (Linux)
         if: runner.os == 'Linux'
         ## Fail loudly rather than proceeding with silently different libraries.
