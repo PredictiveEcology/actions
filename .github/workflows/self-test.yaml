@@ -37,6 +37,8 @@ on:
       - "tests/depends-on-test.R"
       - "tests/default-matrix-test.py"
       - "tests/render-commit-test.py"
+      - "tests/citation-commit-test.py"
+      - ".github/workflows/citation.yaml"
       - ".github/workflows/R-CMD-check.yaml"
       - ".github/workflows/depends-on-rerun.yaml"
       - "install-Rmd-pkgs/**"
@@ -477,6 +479,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: pip install pyyaml && python3 tests/render-commit-test.py
+        shell: bash
+
+  ## citation.yaml's commit step, the same way: it pushed from the commit that started
+  ## the run, so it failed whenever the branch moved in the meantime.
+  citation-commit:
+    name: citation commit step
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install pyyaml && python3 tests/citation-commit-test.py
         shell: bash
 
   ## Gate mode on a pull request with no `Depends-on:` line (this one): it must

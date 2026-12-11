@@ -1,5 +1,11 @@
 # PredictiveEcology/actions (development)
 
+- **`citation.yaml` no longer fails when the branch moves during the run.** Its commit job
+  pushed from the commit that started the run, so another commit landing in the meantime
+  made the push fail. It now fetches the branch tip, commits `CITATION.cff` on it, and tries
+  again if the push is rejected, as `render-module-rmd.yaml` does. It also commits only on a
+  branch: a `release` run (whose ref is a tag) builds the file as a check but pushes nothing.
+
 - **`render-module-rmd.yaml` resolves the citations in the `.md` of a module with a bibliography.**
   The `.md` that `keep_md: yes` leaves is the knitted markdown, written before pandoc's
   citeproc and bookdown's cross-reference pass, so a module's README showed `[@key]`,
