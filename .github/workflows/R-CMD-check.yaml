@@ -318,13 +318,20 @@ jobs:
           r-version: ${{ matrix.config.r }}
           system-deps: ${{ inputs.system-deps }}
           pandoc: ${{ inputs.pandoc }}
-          dependencies: ${{ inputs.dependencies }}
+          # A nosuggests leg checks with _R_CHECK_DEPENDS_ONLY_, so it installs only the
+          # hard dependencies (plus what R CMD build/check needs, below), as r-lib's
+          # check-no-suggests example does. Installing Suggests there can fail outright on
+          # an old R: a suggested package's chain can need a newer R than the package does.
+          dependencies: ${{ matrix.config.nosuggests && '"hard"' || inputs.dependencies }}
           cache-version: ${{ inputs.cache-version }}
           extra-repositories: ${{ inputs.extra-repositories }}
           post-install: ${{ inputs.post-install }}
           depends-on-virtual-bump: ${{ inputs.depends-on-virtual-bump }}
           extra-packages: |
             any::rcmdcheck
+            ${{ matrix.config.nosuggests && 'any::testthat' || '' }}
+            ${{ matrix.config.nosuggests && 'any::knitr' || '' }}
+            ${{ matrix.config.nosuggests && 'any::rmarkdown' || '' }}
             ${{ inputs.extra-packages }}
       - id: t-deps1
         if: always()
