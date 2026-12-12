@@ -1,5 +1,13 @@
 # PredictiveEcology/actions (development)
 
+- **`R-CMD-check.yaml` installs only the hard dependencies on a `nosuggests` leg.**
+  `nosuggests` set `_R_CHECK_DEPENDS_ONLY_` but the install still used `dependencies`
+  (default `"all"`), so suggested packages were installed and then hidden from the check.
+  On an old R that install can fail outright: on clusters' R 4.3 leg, `ggpubr`'s chain
+  reaches `Deriv`, which needs R >= 4.5. A `nosuggests` leg now installs `"hard"`
+  dependencies plus `testthat`, `knitr` and `rmarkdown`, as r-lib's `check-no-suggests`
+  example does; `extra-packages` are still installed. Other legs are unchanged.
+
 - **`render-module-rmd.yaml` resolves the citations in the `.md` of a module with a bibliography.**
   The `.md` that `keep_md: yes` leaves is the knitted markdown, written before pandoc's
   citeproc and bookdown's cross-reference pass, so a module's README showed `[@key]`,
