@@ -1,5 +1,11 @@
 # PredictiveEcology/actions (development)
 
+- **`citation.yaml` no longer fails when the branch moves during the run.** Its commit job
+  pushed from the commit that started the run, so another commit landing in the meantime
+  made the push fail. It now fetches the branch tip, commits `CITATION.cff` on it, and tries
+  again if the push is rejected, as `render-module-rmd.yaml` does. It also commits only on a
+  branch: a `release` run (whose ref is a tag) builds the file as a check but pushes nothing.
+
 - **`R-CMD-check.yaml` checks the README's GitHub Actions badges.** Most PE packages used
   the old badge link, `/workflows/R-CMD-check/badge.svg`, which shows "no status" whenever it
   names a branch, and "failing" for several packages whose checks pass. A new one-minute job,
