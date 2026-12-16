@@ -184,6 +184,7 @@ it; the legend is under the second table.
 | `extra-files` | – | – | – | – | – | – | ✅ `""` | – | – | – |
 | `module-dir` | – | – | – | – | – | – | ✅ `""` | ✅ `""` | – | – |
 | `postgres` | ✅ `false` | – | – | – | – | – | – | – | – | – |
+| `reduced-matrix-on-push-to` | ✅ `""` | – | – | – | – | – | – | – | – | – |
 | `timeout-minutes` | ✅ `120` | – | – | – | – | – | – | – | – | – |
 
 <!-- END GENERATED: inputs -->
