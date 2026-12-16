@@ -48,6 +48,7 @@ updates:
       - /
       - /install-Require
       - /install-apt-packages
+      - /check-readme-badges
       - /report-timeout
       - /install-Rmd-pkgs
       - /install-SpaDES
