@@ -103,6 +103,16 @@ on:
           changes. Default false: no server anywhere.
         type: boolean
         default: false
+      reduced-matrix-on-push-to:
+        description: >-
+          Opt in. A branch name, e.g. development. A push to that branch (a
+          merge) runs only the ubuntu-latest (release) leg, which also carries
+          the Postgres service when `postgres` is on; extra-config legs are
+          dropped too. Pull requests and pushes to other branches run the full
+          matrix. Saves runners on merges, whose code already passed the full
+          matrix on its pull request. Default "": the full matrix everywhere.
+        type: string
+        default: ""
       extra-env:
         description: >-
           Extra environment variables for the whole job, as newline-separated
@@ -230,13 +240,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ## The default legs are the JSON after `||`: used unless the opt-in
-        ## `depends-on-reduced-matrix` gate returned three release legs. Keep it in
+        ## The default legs are the last JSON: used unless the opt-in
+        ## `depends-on-reduced-matrix` gate returned three release legs, or this is a push
+        ## to the `reduced-matrix-on-push-to` branch (ubuntu-latest release only). Keep it in
         ## step with tests/default-matrix-test.py.
-        config: ${{ fromJSON(needs.depends-on-gate.outputs.config || '[{"os":"macOS-latest","nosuggests":false,"r":"release"},{"os":"windows-latest","nosuggests":false,"r":"devel"},{"os":"windows-latest","nosuggests":false,"r":"release"},{"os":"windows-latest","nosuggests":false,"r":"oldrel-1"},{"os":"ubuntu-latest","nosuggests":false,"r":"devel"},{"os":"ubuntu-latest","nosuggests":false,"r":"release"},{"os":"ubuntu-latest","nosuggests":true,"r":"release"},{"os":"ubuntu-latest","nosuggests":false,"r":"oldrel-1"}]') }}
+        config: ${{ fromJSON(needs.depends-on-gate.outputs.config || ((github.event_name == 'push' && inputs.reduced-matrix-on-push-to != '' && github.ref_name == inputs.reduced-matrix-on-push-to) && '[{"os":"ubuntu-latest","nosuggests":false,"r":"release"}]') || '[{"os":"macOS-latest","nosuggests":false,"r":"release"},{"os":"windows-latest","nosuggests":false,"r":"devel"},{"os":"windows-latest","nosuggests":false,"r":"release"},{"os":"windows-latest","nosuggests":false,"r":"oldrel-1"},{"os":"ubuntu-latest","nosuggests":false,"r":"devel"},{"os":"ubuntu-latest","nosuggests":false,"r":"release"},{"os":"ubuntu-latest","nosuggests":true,"r":"release"},{"os":"ubuntu-latest","nosuggests":false,"r":"oldrel-1"}]') }}
         # Optional caller-supplied extra legs (default none). See extra-config input.
-        # Dropped while the reduced matrix is in use.
-        include: ${{ fromJSON(needs.depends-on-gate.outputs.config && '[]' || inputs.extra-config) }}
+        # Dropped while either reduced matrix is in use.
+        include: ${{ fromJSON((needs.depends-on-gate.outputs.config || (github.event_name == 'push' && inputs.reduced-matrix-on-push-to != '' && github.ref_name == inputs.reduced-matrix-on-push-to)) && '[]' || inputs.extra-config) }}
 
     env:
       _R_CHECK_DEPENDS_ONLY_: ${{ matrix.config.nosuggests }}
