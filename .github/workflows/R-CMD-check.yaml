@@ -62,7 +62,7 @@ on:
         type: string
         default: '"all"'
       check-args:
-        description: "R expression passed to check-r-package's `args` (the R CMD check flags). Defaults to c(\"--no-manual\", \"--as-cran\"). Set e.g. c(\"--no-manual\", \"--as-cran\", \"--run-dontrun\", \"--run-donttest\") to also run \\dontrun/\\donttest examples (as CRAN does)."
+        description: "R expression passed to check-r-package's `args` (the R CMD check flags). Defaults to c(\"--no-manual\", \"--as-cran\"). Add \"--run-donttest\" to also run \\donttest examples, as CRAN's incoming checks do; CRAN never runs \\dontrun examples, so \"--run-dontrun\" goes beyond what CRAN checks."
         type: string
         default: 'c("--no-manual", "--as-cran")'
       extra-config:
